@@ -1,0 +1,30 @@
+{
+  "n": 16,
+  "k": 5,
+  "rows": [
+    {
+      "config": "A dense only",
+      "recall_at_5_lenient": 0.875,
+      "recall_at_5_strict": 0.625,
+      "mrr": 0.474
+    },
+    {
+      "config": "B + BM25 hybrid",
+      "recall_at_5_lenient": 0.875,
+      "recall_at_5_strict": 0.688,
+      "mrr": 0.502
+    },
+    {
+      "config": "C + reranker",
+      "recall_at_5_lenient": 0.875,
+      "recall_at_5_strict": 0.75,
+      "mrr": 0.466
+    },
+    {
+      "config": "D + recency",
+      "recall_at_5_lenient": 0.875,
+      "recall_at_5_strict": 0.812,
+      "mrr": 0.661
+    }
+  ]
+}

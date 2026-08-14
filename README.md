@@ -1,0 +1,165 @@
+# RBI Circular Retrieval Benchmark
+
+A retrieval-augmented QA system over RBI Master Circulars, built around a
+measured retrieval benchmark rather than a demo chatbot.
+
+The interesting problem here is not generation. It is that regulatory corpora
+contain **multiple versions of the same document**, and standard dense retrieval
+cannot tell which one is currently in force.
+
+---
+
+## Results
+
+Evaluated on 16 hand-authored question–passage pairs, k = 5.
+
+| Configuration | Recall@5 | strict@5 | MRR |
+|---|---|---|---|
+| A — dense only (baseline) | 0.875 | 0.625 | 0.474 |
+| B — + BM25 hybrid (RRF) | 0.875 | 0.688 | 0.502 |
+| C — + cross-encoder rerank | 0.875 | 0.750 | 0.466 |
+| D — + recency-aware ranking | 0.875 | **0.812** | **0.661** |
+
+- **Recall@5** — correct section retrieved, any year. Measures topical retrieval.
+- **strict@5** — correct section *and* the current (2025) version. Measures version disambiguation.
+
+**strict@5 improved from 0.625 to 0.812 (+18.7 points); MRR from 0.474 to 0.661.**
+
+### The main finding
+
+Recall@5 is flat at 0.875 across every configuration. Dense retrieval already
+located the correct section in 87.5% of cases from the baseline onward — topical
+retrieval was never the bottleneck.
+
+Every gain came from **selecting the correct version of a section that had
+already been found**. In a corpus holding three near-identical copies of each
+circular, the hard problem is disambiguation, not search.
+
+This is visible directly in the raw similarity scores. For the query
+*"What margin is required on guarantees issued by banks?"*, the top three hits
+were the same section from three different years with **identical cosine scores
+of 0.703**. Dense similarity has no basis for preferring the current version;
+the ordering is effectively arbitrary.
+
+---
+
+## Corpus
+
+18 PDFs from RBI's Co-operative Banking Master Circulars — 6 titles, each
+published in 2023, 2024 and 2025. Annual reissues of the same title make
+supersession pairs available as ground truth without manual labelling.
+
+### Curation
+
+Two of the six titles were removed after inspecting parsed output:
+
+| Document | Reason for exclusion |
+|---|---|
+| Capital Regulations | ~290-page Basel III annex; 57% of all chunks, predominantly tables |
+| Lead Bank Scheme | District-wise bank mapping table; 43% of the remainder |
+
+Flattened table rows carry no retrievable semantics, and leaving them in would
+have meant the benchmark measured table-fragment retrieval rather than
+regulatory retrieval.
+
+**2,769 raw chunks → 668 curated chunks** across 4 documents × 3 years.
+
+---
+
+## Pipeline
+
+### 1. Parsing and chunking (`1_parse_chunk.py`)
+
+PyMuPDF extraction, split on numbered section headings, ~350-word chunks with
+50-word overlap.
+
+Heading detection required tightening: a regex matching leading digits also
+matched body text such as *"30 per cent of the total assets..."* and footnote
+markers such as *"265 Please refer to Footnote 247"*. Final rule requires a
+section-shaped number (multi-level, or 1–99), a capitalised first word, and no
+sentence break inside the line.
+
+Each chunk stores `year`, `doc_title`, `section`, `page`, and an `embed_text`
+field in which the document title and section heading are **prepended to the
+chunk body before embedding**. A bare chunk reading *"the ceiling shall not
+exceed 30 per cent"* is close to unretrievable; with its document and section
+context attached, it is findable.
+
+### 2. Indexing (`2_build_index.py`)
+
+`all-MiniLM-L6-v2`, 668 × 384 float32, L2-normalised so cosine similarity is a
+dot product.
+
+**No vector database.** At 668 chunks, brute-force NumPy search is
+sub-millisecond and an ANN index would add operational complexity for no
+measurable gain.
+
+### 3. Evaluation set (`3b_write_evalset.py`)
+
+16 hand-authored question–passage pairs, stratified across all four documents.
+
+Questions are written **only against 2025 chunks**. Because the 2023 and 2024
+documents contain near-identical text, a question drawn from an older chunk
+would have a genuinely ambiguous gold answer. Anchoring on the current version
+turns the older copies into hard distractors and makes strict@5 meaningful.
+
+An LLM-assisted generator (`3_make_evalset.py`) is included and works, but
+hand-authoring produced the final set.
+
+### 4. Retrieval evaluation (`4_evaluate.py`)
+
+- **BM25 + dense fusion** via reciprocal rank fusion (k = 60). BM25 recovers
+  exact tokens — circular numbers, defined terms, percentages — that embeddings
+  compress away.
+- **Cross-encoder reranking** with `ms-marco-MiniLM-L-6-v2`: top 25 candidates
+  scored with query and passage read jointly, then cut to 5. Too slow to run
+  over the full corpus, hence the two-stage funnel.
+- **Recency-aware ranking**: rerank scores are min-max normalised and a recency
+  bonus of 0.15 is added. Deliberately small — it breaks near-ties toward the
+  current version without overriding topical relevance.
+
+---
+
+## Limitations
+
+- **n = 16.** Each question is worth 6.25 points, so the 18.7-point improvement
+  represents three questions. Directionally sound, not statistically tight.
+- Master Circulars carry appendices listing the circulars they consolidate.
+  These parse as low-value reference clutter and occasionally surface as
+  distractors.
+- Corpus is small enough that indexing decisions are unconstrained; conclusions
+  about retrieval architecture would not automatically transfer to a corpus
+  orders of magnitude larger.
+- Answer generation is not part of the evaluated pipeline; only retrieval is
+  measured.
+
+---
+
+## Running it
+
+```bash
+python -m venv venv && venv\Scripts\activate
+pip install torch --index-url https://download.pytorch.org/whl/cpu
+pip install pymupdf sentence-transformers rank-bm25 numpy pandas tqdm google-genai python-dotenv streamlit
+
+python 1_parse_chunk.py      # PDFs  -> chunks.json
+python 2_build_index.py      # chunks -> embeddings.npy
+python 3b_write_evalset.py   # author eval_set.json
+python 4_evaluate.py         # -> results.json, failures.json
+```
+
+Place source PDFs in `data/pdfs/` named `YYYY_topic_name.pdf`.
+
+---
+
+## Files
+
+| File | Purpose |
+|---|---|
+| `1_parse_chunk.py` | PDF parsing, section detection, chunking |
+| `2_build_index.py` | Embedding and dense index |
+| `3_make_evalset.py` | LLM-assisted question generation + review CLI |
+| `3b_write_evalset.py` | Hand-authoring tool for the eval set |
+| `4_evaluate.py` | Four-configuration retrieval evaluation |
+| `results.json` | Metrics table |
+| `failures.json` | Missed queries, for error analysis |

@@ -1,0 +1,66 @@
+[
+  {
+    "question": "Under RBI guidelines, into which regulatory capital category are Perpetual Non-Cumulative Preference Shares (PNCPS) eligible to be included if they are issued in excess of the thirty-five percent Tier I capital limit?",
+    "gold_doc": "Prudential Norms",
+    "gold_section": "2.1 Limits",
+    "retrieved": [
+      {
+        "chunk_id": "2025_prudential_norms_0029",
+        "year": 2025,
+        "section": "3. Requirement for recognition of Bilateral Nettin"
+      },
+      {
+        "chunk_id": "2024_prudential_norms_0029",
+        "year": 2024,
+        "section": "3. Requirement for recognition of Bilateral Nettin"
+      },
+      {
+        "chunk_id": "2023_prudential_norms_0029",
+        "year": 2023,
+        "section": "3. Requirement for recognition of Bilateral Nettin"
+      },
+      {
+        "chunk_id": "2025_prudential_norms_0038",
+        "year": 2025,
+        "section": "2.14 Investments in PNCPS and Advances for Purchas"
+      },
+      {
+        "chunk_id": "2024_prudential_norms_0038",
+        "year": 2024,
+        "section": "2.14 Investments in PNCPS and Advances for Purchas"
+      }
+    ]
+  },
+  {
+    "question": "According to Reserve Bank of India guidelines, what signing authority requirement must Urban Co-operative Banks fulfill when issuing large Letters of Credit?",
+    "gold_doc": "Guarantees",
+    "gold_section": "1.2  Guarantees in respect of Commodities covered under Selective",
+    "retrieved": [
+      {
+        "chunk_id": "2025_prudential_norms_0003",
+        "year": 2025,
+        "section": "2. Statutory Requirements"
+      },
+      {
+        "chunk_id": "2024_prudential_norms_0003",
+        "year": 2024,
+        "section": "2. Statutory Requirements"
+      },
+      {
+        "chunk_id": "2023_prudential_norms_0003",
+        "year": 2023,
+        "section": "2. Statutory Requirements"
+      },
+      {
+        "chunk_id": "2025_income_recognition_0010",
+        "year": 2025,
+        "section": "SMA-2"
+      },
+      {
+        "chunk_id": "2024_income_recognition_0056",
+        "year": 2024,
+        "section": "B."
+      }
+    ]
+  }
+]
